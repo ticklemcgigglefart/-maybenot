@@ -1,0 +1,1360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GTA Trilogy Web Launcher</title>
+  <style>
+    :root {
+      --bg-dark: #0c0f0e;
+      --panel-bg: rgba(18, 22, 21, 0.94);
+      --card-bg: rgba(255, 255, 255, 0.035);
+      --card-hover: rgba(255, 255, 255, 0.06);
+      --accent: #f39c12;
+      --accent-hover: #ffab24;
+      --accent-soft: rgba(243, 156, 18, 0.14);
+      --text-main: #f5f7f6;
+      --text-muted: #9da6a2;
+      --ok: #2ecc71;
+      --missing: #e74c3c;
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.18);
+
+      --radius-xl: 24px;
+      --radius-lg: 18px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --radius-pill: 999px;
+
+      --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* Per-game dynamic accent themes */
+    body[data-game="gta3"] {
+      --accent: #4aa3ff;
+      --accent-hover: #6cb6ff;
+      --accent-soft: rgba(74, 163, 255, 0.14);
+      background: radial-gradient(circle at top, #172638 0%, #090c10 68%);
+    }
+
+    body[data-game="vc"] {
+      --accent: #ff5ca8;
+      --accent-hover: #ff7ab8;
+      --accent-soft: rgba(255, 92, 168, 0.14);
+      background: radial-gradient(circle at top, #311730 0%, #0d090f 68%);
+    }
+
+    body[data-game="sa"] {
+      --accent: #f39c12;
+      --accent-hover: #ffab24;
+      --accent-soft: rgba(243, 156, 18, 0.14);
+      background: radial-gradient(circle at top, #1f2d25 0%, #0b0e0d 68%);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 22px;
+      overflow-x: hidden;
+      transition: background 0.45s var(--ease-smooth);
+    }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(14px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.65; }
+    }
+
+    .launcher {
+      width: 100%;
+      max-width: 1040px;
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.78);
+      overflow: hidden;
+      backdrop-filter: blur(14px);
+      animation: fadeSlideUp 0.55s var(--ease-smooth) both;
+      transition: transform 0.35s var(--ease-smooth), opacity 0.3s ease;
+    }
+
+    .launcher.hiding {
+      opacity: 0;
+      transform: scale(0.97) translateY(8px);
+      pointer-events: none;
+    }
+
+    .header {
+      padding: 22px 30px;
+      background: linear-gradient(120deg, rgba(25, 33, 28, 0.65) 0%, rgba(16, 20, 18, 0.92) 100%);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .title-group h1 {
+      font-size: 1.7rem;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      font-weight: 800;
+    }
+
+    .title-group h1 span {
+      color: var(--accent);
+      transition: color 0.3s ease;
+    }
+
+    .title-group p { color: var(--text-muted); font-size: 0.88rem; margin-top: 4px; }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      border-radius: var(--radius-pill);
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      background: rgba(231, 76, 60, 0.12);
+      color: var(--missing);
+      border: 1px solid rgba(231, 76, 60, 0.35);
+      transition: all 0.35s var(--ease-smooth);
+    }
+
+    .status-badge::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+      animation: pulseDot 1.8s infinite ease-in-out;
+    }
+
+    .status-badge.ready {
+      color: var(--ok);
+      border-color: rgba(46, 204, 113, 0.4);
+      background: rgba(46, 204, 113, 0.13);
+    }
+
+    /* Game Selector Bar */
+    .game-selector {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      padding: 18px 30px 0;
+    }
+
+    @media (max-width: 680px) {
+      .game-selector { grid-template-columns: 1fr; }
+    }
+
+    .game-tab {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      cursor: pointer;
+      text-align: left;
+      color: var(--text-main);
+      transition: all 0.28s var(--ease-smooth);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .game-tab:hover {
+      background: rgba(255, 255, 255, 0.065);
+      transform: translateY(-2px);
+    }
+
+    .game-tab.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 1px var(--accent) inset;
+    }
+
+    .game-tab .g-title {
+      font-weight: 800;
+      font-size: 0.98rem;
+      letter-spacing: 0.3px;
+    }
+
+    .game-tab .g-sub {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .content {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 20px;
+      padding: 20px 30px 26px;
+    }
+
+    .col-stack { display: flex; flex-direction: column; gap: 20px; }
+
+    @media (max-width: 840px) {
+      .content { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      animation: fadeSlideUp 0.5s var(--ease-smooth) both;
+      transition: border-color 0.25s ease, background 0.25s ease;
+    }
+
+    .card:hover { border-color: var(--border-strong); background: var(--card-hover); }
+
+    .card h2 {
+      font-size: 0.9rem;
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      margin-bottom: 14px;
+      color: var(--accent);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: color 0.3s ease;
+    }
+
+    /* Mode Switcher */
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: rgba(0, 0, 0, 0.28);
+      padding: 4px;
+      border-radius: var(--radius-sm);
+      margin-bottom: 14px;
+      border: 1px solid var(--border);
+    }
+
+    .mode-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 8px 10px;
+      border-radius: 7px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.25s var(--ease-smooth);
+    }
+
+    .mode-btn.active {
+      background: var(--accent);
+      color: #0b0e0d;
+    }
+
+    .pill-count {
+      font-size: 0.75rem;
+      padding: 3px 10px;
+      border-radius: var(--radius-pill);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+
+    .drop-zone {
+      border: 2px dashed rgba(255, 255, 255, 0.16);
+      border-radius: var(--radius-md);
+      padding: 18px 14px;
+      text-align: center;
+      transition: all 0.28s var(--ease-smooth);
+      cursor: pointer;
+      background: rgba(0, 0, 0, 0.18);
+    }
+
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      transform: translateY(-2px);
+    }
+
+    .drop-zone p {
+      font-size: 0.86rem;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+      line-height: 1.45;
+    }
+
+    .btn-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+      border: 1px solid var(--border-strong);
+      padding: 8px 15px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.83rem;
+      transition: all 0.22s var(--ease-smooth);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-secondary:hover { background: rgba(255, 255, 255, 0.15); transform: translateY(-1px); }
+    .btn-secondary:active { transform: scale(0.97); }
+    input[type="file"] { display: none; }
+
+    .checklist { list-style: none; margin-top: 12px; font-size: 0.85rem; }
+    .checklist li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+    }
+    .checklist li:hover { background: rgba(255, 255, 255, 0.03); }
+
+    .file-status {
+      font-weight: 700;
+      font-size: 0.74rem;
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+    }
+    .file-status.ok { color: var(--ok); background: rgba(46, 204, 113, 0.14); }
+    .file-status.missing { color: var(--missing); background: rgba(231, 76, 60, 0.14); }
+
+    /* Mods List */
+    .mod-list {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 150px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .mod-empty {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      text-align: center;
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      background: rgba(0, 0, 0, 0.16);
+    }
+
+    .mod-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      font-size: 0.83rem;
+      animation: fadeSlideUp 0.28s var(--ease-smooth) both;
+    }
+
+    .mod-meta { display: flex; align-items: center; gap: 8px; overflow: hidden; }
+    .mod-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+    .mod-tag {
+      font-size: 0.7rem;
+      padding: 2px 7px;
+      border-radius: var(--radius-pill);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+      text-transform: uppercase;
+      flex-shrink: 0;
+    }
+
+    .mod-controls { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .mod-remove {
+      background: rgba(231, 76, 60, 0.15);
+      color: #ff7666;
+      border: 1px solid rgba(231, 76, 60, 0.3);
+      border-radius: var(--radius-sm);
+      padding: 4px 8px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .setting-row { margin-bottom: 13px; }
+    .setting-row:last-child { margin-bottom: 0; }
+    .setting-row label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.83rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .setting-row select,
+    .setting-row input[type="number"],
+    .setting-row input[type="url"] {
+      width: 100%;
+      padding: 10px 12px;
+      background: rgba(12, 16, 15, 0.9);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 0.86rem;
+      outline: none;
+    }
+    .setting-row select:focus,
+    .setting-row input[type="number"]:focus,
+    .setting-row input[type="url"]:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .html-note {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 8px;
+      line-height: 1.4;
+    }
+
+    .custom-res-grid {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      overflow: hidden;
+      max-height: 0;
+      opacity: 0;
+      transition: max-height 0.35s var(--ease-smooth), opacity 0.28s ease;
+    }
+    .custom-res-grid.visible { max-height: 90px; opacity: 1; }
+    .custom-res-grid span { color: var(--text-muted); font-weight: 700; text-align: center; }
+
+    .stretch-preview-wrap {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: var(--radius-md);
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid var(--border);
+    }
+
+    .stretch-preview-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .monitor-frame {
+      width: 100%;
+      height: 70px;
+      border-radius: var(--radius-sm);
+      background: #080a09;
+      border: 1px solid var(--border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .stretched-box {
+      height: 100%;
+      width: 100%;
+      background: var(--accent-soft);
+      border-left: 2px solid var(--accent);
+      border-right: 2px solid var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      font-weight: 700;
+      transition: width 0.35s var(--ease-bounce), background 0.3s ease, border-color 0.3s ease;
+    }
+
+    .footer {
+      padding: 18px 30px 24px;
+      border-top: 1px solid var(--border);
+      background: rgba(12, 15, 14, 0.55);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .log-line {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      flex: 1;
+      min-width: 220px;
+    }
+
+    .btn-launch {
+      background: var(--accent);
+      color: #0b0e0d;
+      border: none;
+      padding: 13px 32px;
+      font-size: 0.92rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      transition: all 0.28s var(--ease-bounce);
+    }
+
+    .btn-launch:hover:not(:disabled) {
+      background: var(--accent-hover);
+      transform: translateY(-2px) scale(1.02);
+    }
+
+    .btn-launch:disabled {
+      background: rgba(255, 255, 255, 0.08);
+      color: rgba(255, 255, 255, 0.28);
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    /* Fullscreen Runtime View */
+    #game-container {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: #000;
+      z-index: 9999;
+      flex-direction: column;
+      opacity: 0;
+      transition: opacity 0.35s var(--ease-smooth);
+    }
+    #game-container.active { opacity: 1; }
+
+    #game-toolbar {
+      background: rgba(15, 18, 17, 0.95);
+      padding: 10px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.84rem;
+    }
+
+    #viewport-stage {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: #050606;
+      position: relative;
+    }
+
+    #game-canvas,
+    #game-iframe {
+      display: none;
+      border: none;
+      background: #0e1211;
+      transition: width 0.3s var(--ease-smooth), height 0.3s var(--ease-smooth), border-radius 0.3s ease;
+    }
+
+    #hud-overlay {
+      display: none;
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      pointer-events: none;
+      background: rgba(10, 14, 13, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+      line-height: 1.55;
+      color: #f3f6f4;
+      backdrop-filter: blur(8px);
+    }
+
+    #hud-overlay strong { color: var(--accent); }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body data-game="sa">
+
+  <!-- Launcher UI -->
+  <div class="launcher" id="launcher-ui">
+    <div class="header">
+      <div class="title-group">
+        <h1>GTA: <span id="header-game-name">San Andreas</span> Web</h1>
+        <p>Trilogy Browser Launcher • Local VFS Files, HTML Ports, Mods &amp; Stretched Res</p>
+      </div>
+      <div class="status-badge" id="status-badge">Files Missing</div>
+    </div>
+
+    <!-- Game Selector -->
+    <div class="game-selector" id="game-selector">
+      <button type="button" class="game-tab" data-game="gta3">
+        <span class="g-title">GTA III</span>
+        <span class="g-sub">Liberty City (2001) • re3</span>
+      </button>
+      <button type="button" class="game-tab" data-game="vc">
+        <span class="g-title">GTA: Vice City</span>
+        <span class="g-sub">Vice City (2002) • reVC</span>
+      </button>
+      <button type="button" class="game-tab active" data-game="sa">
+        <span class="g-title">GTA: San Andreas</span>
+        <span class="g-sub">Los Santos (2004) • WebGL / VFS</span>
+      </button>
+    </div>
+
+    <div class="content">
+      <!-- Left Column -->
+      <div class="col-stack">
+        <div class="card">
+          <h2>1. Game Source &amp; Launch Mode</h2>
+
+          <div class="mode-switch">
+            <button type="button" class="mode-btn active" id="mode-vfs-btn">Local Game Files (VFS)</button>
+            <button type="button" class="mode-btn" id="mode-html-btn">HTML / Web Port</button>
+          </div>
+
+          <!-- Local VFS Panel -->
+          <div id="panel-vfs">
+            <div class="drop-zone" id="game-drop-zone">
+              <p>Select your local <strong id="drop-game-label">GTA: San Andreas</strong> folder.<br>Files stay locally in browser memory.</p>
+              <div class="btn-row">
+                <button type="button" class="btn-secondary" id="browse-game-btn">Browse Game Folder</button>
+              </div>
+              <input type="file" id="folder-input" webkitdirectory directory multiple />
+            </div>
+
+            <ul class="checklist">
+              <li><span>Executable (<code id="exe-label">gta_sa.exe</code>)</span><span class="file-status missing" id="chk-exe">MISSING</span></li>
+              <li><span>Models Archive (<code>models/gta3.img</code>)</span><span class="file-status missing" id="chk-img">MISSING</span></li>
+              <li><span>Data Config (<code>data/gta.dat</code>)</span><span class="file-status missing" id="chk-dat">MISSING</span></li>
+              <li><span>Audio Directory (<code>audio/</code>)</span><span class="file-status missing" id="chk-audio">MISSING</span></li>
+            </ul>
+          </div>
+
+          <!-- HTML / Web Port Panel -->
+          <div id="panel-html" class="hidden">
+            <div class="setting-row">
+              <label for="html-url-input">HTML Port URL (or WebAssembly build)</label>
+              <input type="url" id="html-url-input" placeholder="https://example.com/game/index.html" />
+            </div>
+
+            <div class="drop-zone" id="html-file-zone" style="padding:14px;">
+              <p style="margin-bottom:8px;">Or pick a local <code>.html</code> build file from your computer:</p>
+              <button type="button" class="btn-secondary" id="browse-html-btn">Choose Local .HTML File</button>
+              <input type="file" id="html-file-input" accept=".html,.htm" />
+            </div>
+
+            <p class="html-note" id="html-note">
+              Loads the HTML version inside the stretched viewport. If a third-party site blocks embedding, click <strong>Open in New Tab</strong> in the top bar.
+            </p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>
+            <span>2. Mods Manager</span>
+            <span class="pill-count" id="mod-count">0 Mods</span>
+          </h2>
+          <div class="drop-zone" id="mod-drop-zone" style="padding:14px;">
+            <p style="margin-bottom:10px;">Drop or select mod files (<code>.dff</code>, <code>.txd</code>, <code>.cs</code>, <code>.asi</code>, <code>.ini</code>).</p>
+            <div class="btn-row">
+              <button type="button" class="btn-secondary" id="browse-mods-btn">Add Mod Files</button>
+              <button type="button" class="btn-secondary" id="clear-mods-btn">Clear Mods</button>
+            </div>
+            <input type="file" id="mod-input" multiple />
+          </div>
+          <div class="mod-list" id="mod-list">
+            <div class="mod-empty">No mods loaded yet. Added mods mount when running Local VFS mode.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column -->
+      <div class="col-stack">
+        <div class="card">
+          <h2>3. Resolution &amp; Stretched Res</h2>
+          <div class="setting-row">
+            <label for="resolution">Render Resolution</label>
+            <select id="resolution">
+              <option value="800x600">800 × 600 (4:3 Classic)</option>
+              <option value="1024x768">1024 × 768 (4:3 Stretched)</option>
+              <option value="1280x960">1280 × 960 (4:3 Crisp Stretch)</option>
+              <option value="1280x720">1280 × 720 (16:9 HD)</option>
+              <option value="1920x1080" selected>1920 × 1080 (16:9 Full HD)</option>
+              <option value="custom">Custom Width × Height...</option>
+            </select>
+            <div class="custom-res-grid" id="custom-res-grid">
+              <input type="number" id="custom-w" min="320" max="3840" value="1440" />
+              <span>×</span>
+              <input type="number" id="custom-h" min="240" max="2160" value="1080" />
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <label for="stretch-mode">Aspect / Stretch Behavior</label>
+            <select id="stretch-mode">
+              <option value="stretch-fill" selected>Stretched Fill (Stretch to Screen)</option>
+              <option value="force-4-3">Force 4:3 Stretched Aspect</option>
+              <option value="force-16-10">Force 16:10 Mild Stretch</option>
+              <option value="fit-letterbox">Preserve Aspect (Black Bars)</option>
+            </select>
+          </div>
+
+          <div class="stretch-preview-wrap">
+            <div class="stretch-preview-label">
+              <span>Viewport Stretch Preview</span>
+              <span id="stretch-readout">1920×1080 • Stretched Fill</span>
+            </div>
+            <div class="monitor-frame">
+              <div class="stretched-box" id="stretched-box">SAN ANDREAS</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>4. Runtime &amp; UI Polish</h2>
+          <div class="setting-row">
+            <label for="fps-cap">Frame Limiter (WebGL VFS Test)</label>
+            <select id="fps-cap">
+              <option value="30">30 FPS (Original Physics)</option>
+              <option value="60" selected>60 FPS (Smooth)</option>
+              <option value="120">120 FPS (Unlocked Test)</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <label for="canvas-corners">Viewport Corner Radius</label>
+            <select id="canvas-corners">
+              <option value="0px">Sharp (0px)</option>
+              <option value="14px" selected>Rounded (14px)</option>
+              <option value="24px">Extra Rounded (24px)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <div class="log-line" id="log-line">Select a game, mount local files, or switch to HTML / Web Port mode.</div>
+      <button class="btn-launch" id="launch-btn" disabled>Launch GTA: San Andreas</button>
+    </div>
+  </div>
+
+  <!-- Game Viewport Container -->
+  <div id="game-container">
+    <div id="game-toolbar">
+      <span id="runtime-info">GTA Trilogy Web Runtime</span>
+      <div class="btn-row">
+        <a class="btn-secondary hidden" id="open-tab-btn" target="_blank" rel="noopener noreferrer">Open in New Tab</a>
+        <button type="button" class="btn-secondary" id="reset-demo-btn">Reset Pos (R)</button>
+        <button type="button" class="btn-secondary" id="toggle-stretch-btn">Cycle Stretch</button>
+        <button type="button" class="btn-secondary" id="fullscreen-btn">Fullscreen</button>
+        <button type="button" class="btn-secondary" id="exit-btn">Exit to Launcher</button>
+      </div>
+    </div>
+    <div id="viewport-stage">
+      <canvas id="game-canvas"></canvas>
+      <iframe id="game-iframe" allow="fullscreen; gamepad; autoplay; cross-origin-isolated" allowfullscreen></iframe>
+      <div id="hud-overlay">
+        <div><strong id="hud-title">3D WebGL Test Sandbox</strong></div>
+        <div id="hud-fps">FPS: -- / --</div>
+        <div id="hud-res">Res: -- × -- (--)</div>
+        <div id="hud-pos">Pos: X 0.0 | Y 0.0 | Z 0.0</div>
+        <div style="color:#9da6a2;margin-top:4px;">WASD/Arrows: Drive • Space: Hop • R: Reset</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const GAMES = {
+      gta3: {
+        id: 'gta3',
+        short: 'GTA III',
+        name: 'GTA III',
+        exe: 'gta3.exe',
+        preview: 'LIBERTY CITY',
+        defaultHtmlUrl: '',
+        skyColor: [0.09, 0.14, 0.22],
+        carColor: [0.29, 0.64, 1.0],
+        carRoof: [0.18, 0.45, 0.78],
+        stripe: [0.75, 0.85, 0.96],
+      },
+      vc: {
+        id: 'vc',
+        short: 'Vice City',
+        name: 'GTA: Vice City',
+        exe: 'gta-vc.exe',
+        preview: 'VICE CITY',
+        defaultHtmlUrl: 'https://joncodeofficial.github.io/gta-vice-city-wasm/',
+        skyColor: [0.24, 0.09, 0.23],
+        carColor: [1.0, 0.36, 0.66],
+        carRoof: [0.76, 0.20, 0.48],
+        stripe: [1.0, 0.55, 0.80],
+      },
+      sa: {
+        id: 'sa',
+        short: 'San Andreas',
+        name: 'GTA: San Andreas',
+        exe: 'gta_sa.exe',
+        preview: 'SAN ANDREAS',
+        defaultHtmlUrl: '',
+        skyColor: [0.16, 0.11, 0.19],
+        carColor: [0.18, 0.80, 0.44],
+        carRoof: [0.12, 0.58, 0.32],
+        stripe: [0.95, 0.61, 0.07],
+      },
+    };
+
+    let currentGame = 'sa';
+    let launchMode = 'vfs'; // 'vfs' | 'html'
+    let localHtmlBlobUrl = null;
+    const virtualFS = new Map();
+    const modFS = new Map();
+
+    // Elements
+    const headerGameName = document.getElementById('header-game-name');
+    const dropGameLabel = document.getElementById('drop-game-label');
+    const exeLabel = document.getElementById('exe-label');
+    const stretchedBox = document.getElementById('stretched-box');
+    const statusBadge = document.getElementById('status-badge');
+    const logLine = document.getElementById('log-line');
+    const launchBtn = document.getElementById('launch-btn');
+
+    const modeVfsBtn = document.getElementById('mode-vfs-btn');
+    const modeHtmlBtn = document.getElementById('mode-html-btn');
+    const panelVfs = document.getElementById('panel-vfs');
+    const panelHtml = document.getElementById('panel-html');
+    const htmlUrlInput = document.getElementById('html-url-input');
+    const htmlFileInput = document.getElementById('html-file-input');
+    const browseHtmlBtn = document.getElementById('browse-html-btn');
+
+    const folderInput = document.getElementById('folder-input');
+    const browseGameBtn = document.getElementById('browse-game-btn');
+    const gameDropZone = document.getElementById('game-drop-zone');
+
+    const checks = {
+      exe: document.getElementById('chk-exe'),
+      img: document.getElementById('chk-img'),
+      dat: document.getElementById('chk-dat'),
+      audio: document.getElementById('chk-audio'),
+    };
+
+    // Switch Game Tabs
+    document.querySelectorAll('.game-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.game-tab').forEach((t) => t.classList.remove('active'));
+        tab.classList.add('active');
+        currentGame = tab.dataset.game;
+        const g = GAMES[currentGame];
+
+        document.body.dataset.game = currentGame;
+        headerGameName.textContent = g.short;
+        dropGameLabel.textContent = g.name;
+        exeLabel.textContent = g.exe;
+        stretchedBox.textContent = g.preview;
+        launchBtn.textContent = `Launch ${g.name}`;
+
+        if (!localHtmlBlobUrl) {
+          htmlUrlInput.value = g.defaultHtmlUrl;
+        }
+
+        validateReadyState();
+      });
+    });
+
+    // Switch Launch Mode (VFS vs HTML)
+    modeVfsBtn.addEventListener('click', () => setLaunchMode('vfs'));
+    modeHtmlBtn.addEventListener('click', () => setLaunchMode('html'));
+
+    function setLaunchMode(mode) {
+      launchMode = mode;
+      modeVfsBtn.classList.toggle('active', mode === 'vfs');
+      modeHtmlBtn.classList.toggle('active', mode === 'html');
+      panelVfs.classList.toggle('hidden', mode !== 'vfs');
+      panelHtml.classList.toggle('hidden', mode !== 'html');
+      validateReadyState();
+    }
+
+    // HTML Port Input
+    htmlUrlInput.addEventListener('input', () => {
+      localHtmlBlobUrl = null;
+      validateReadyState();
+    });
+
+    browseHtmlBtn.addEventListener('click', () => htmlFileInput.click());
+    htmlFileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (localHtmlBlobUrl) URL.revokeObjectURL(localHtmlBlobUrl);
+      localHtmlBlobUrl = URL.createObjectURL(file);
+      htmlUrlInput.value = `local://${file.name}`;
+      validateReadyState();
+    });
+
+    // VFS File Picker
+    browseGameBtn.addEventListener('click', (e) => { e.stopPropagation(); folderInput.click(); });
+    gameDropZone.addEventListener('click', () => folderInput.click());
+    folderInput.addEventListener('change', (e) => handleGameFiles(e.target.files));
+    gameDropZone.addEventListener('dragover', (e) => { e.preventDefault(); gameDropZone.classList.add('dragover'); });
+    gameDropZone.addEventListener('dragleave', () => gameDropZone.classList.remove('dragover'));
+    gameDropZone.addEventListener('drop', (e) => {
+      e.preventDefault(); gameDropZone.classList.remove('dragover');
+      if (e.dataTransfer.files.length > 0) handleGameFiles(e.dataTransfer.files);
+    });
+
+    function handleGameFiles(fileList) {
+      virtualFS.clear();
+      for (const file of fileList) {
+        const relPath = (file.webkitRelativePath || file.name).toLowerCase().replace(/\\/g, '/');
+        virtualFS.set(relPath, file);
+      }
+      validateReadyState();
+    }
+
+    function setCheck(el, ok) {
+      el.textContent = ok ? 'FOUND' : 'MISSING';
+      el.className = `file-status ${ok ? 'ok' : 'missing'}`;
+    }
+
+    function validateReadyState() {
+      const g = GAMES[currentGame];
+
+      if (launchMode === 'html') {
+        const url = htmlUrlInput.value.trim();
+        const ok = Boolean(localHtmlBlobUrl || url.startsWith('http://') || url.startsWith('https://'));
+        launchBtn.disabled = !ok;
+        statusBadge.textContent = ok ? 'HTML Port Ready' : 'Enter URL / File';
+        statusBadge.classList.toggle('ready', ok);
+        logLine.textContent = ok
+          ? `Ready to load ${g.name} HTML port in viewport.`
+          : `Paste an HTML port URL or pick a local .html build for ${g.name}.`;
+        return;
+      }
+
+      let hasExe = false, hasImg = false, hasDat = false, hasAudio = false;
+      for (const relPath of virtualFS.keys()) {
+        if (relPath.endsWith(g.exe)) hasExe = true;
+        if (relPath.endsWith('models/gta3.img') || relPath.endsWith('gta3.img')) hasImg = true;
+        if (relPath.endsWith('data/gta.dat') || relPath.endsWith('gta.dat')) hasDat = true;
+        if (relPath.includes('audio/')) hasAudio = true;
+      }
+      setCheck(checks.exe, hasExe);
+      setCheck(checks.img, hasImg);
+      setCheck(checks.dat, hasDat);
+      setCheck(checks.audio, hasAudio);
+
+      const allReady = hasExe && hasImg && hasDat && hasAudio;
+      launchBtn.disabled = !allReady;
+      statusBadge.textContent = allReady ? 'Ready to Launch' : 'Files Missing';
+      statusBadge.classList.toggle('ready', allReady);
+      logLine.textContent = allReady
+        ? `Mounted ${virtualFS.size} files for ${g.name} + ${modFS.size} mod(s).`
+        : `Select your ${g.name} folder containing ${g.exe}, models/, data/, and audio/.`;
+    }
+
+    // Mods Manager
+    const browseModsBtn = document.getElementById('browse-mods-btn');
+    const clearModsBtn = document.getElementById('clear-mods-btn');
+    const modInput = document.getElementById('mod-input');
+    const modDropZone = document.getElementById('mod-drop-zone');
+    const modListEl = document.getElementById('mod-list');
+    const modCountEl = document.getElementById('mod-count');
+
+    browseModsBtn.addEventListener('click', (e) => { e.stopPropagation(); modInput.click(); });
+    modDropZone.addEventListener('click', () => modInput.click());
+    modInput.addEventListener('change', (e) => addMods(e.target.files));
+    modDropZone.addEventListener('dragover', (e) => { e.preventDefault(); modDropZone.classList.add('dragover'); });
+    modDropZone.addEventListener('dragleave', () => modDropZone.classList.remove('dragover'));
+    modDropZone.addEventListener('drop', (e) => {
+      e.preventDefault(); modDropZone.classList.remove('dragover');
+      if (e.dataTransfer.files.length > 0) addMods(e.dataTransfer.files);
+    });
+    clearModsBtn.addEventListener('click', (e) => {
+      e.stopPropagation(); modFS.clear(); renderModList();
+      validateReadyState();
+    });
+
+    function addMods(fileList) {
+      for (const file of fileList) {
+        const name = (file.webkitRelativePath || file.name).replace(/\\/g, '/');
+        modFS.set(name, { file, enabled: true });
+      }
+      renderModList();
+      validateReadyState();
+    }
+
+    function renderModList() {
+      const active = [...modFS.values()].filter((m) => m.enabled).length;
+      modCountEl.textContent = `${active}/${modFS.size} Active`;
+      if (modFS.size === 0) {
+        modListEl.innerHTML = `<div class="mod-empty">No mods loaded yet. Added mods mount when running Local VFS mode.</div>`;
+        return;
+      }
+      modListEl.innerHTML = '';
+      for (const [name, entry] of modFS.entries()) {
+        const ext = name.includes('.') ? name.split('.').pop().toLowerCase() : 'mod';
+        const row = document.createElement('div');
+        row.className = 'mod-item';
+        row.innerHTML = `
+          <div class="mod-meta">
+            <span class="mod-tag">${ext}</span>
+            <span class="mod-name" style="opacity:${entry.enabled ? 1 : 0.45}">${name}</span>
+          </div>
+        `;
+        const controls = document.createElement('div');
+        controls.className = 'mod-controls';
+        const tBtn = document.createElement('button');
+        tBtn.type = 'button'; tBtn.className = 'btn-secondary';
+        tBtn.style.cssText = 'padding:4px 9px;font-size:0.74rem';
+        tBtn.textContent = entry.enabled ? 'ON' : 'OFF';
+        tBtn.onclick = () => { entry.enabled = !entry.enabled; renderModList(); };
+        const rBtn = document.createElement('button');
+        rBtn.type = 'button'; rBtn.className = 'mod-remove'; rBtn.textContent = 'Remove';
+        rBtn.onclick = () => { modFS.delete(name); renderModList(); };
+        controls.append(tBtn, rBtn);
+        row.append(controls);
+        modListEl.append(row);
+      }
+    }
+
+    // Resolution & Stretch
+    const resSelect = document.getElementById('resolution');
+    const customResGrid = document.getElementById('custom-res-grid');
+    const customW = document.getElementById('custom-w');
+    const customH = document.getElementById('custom-h');
+    const stretchModeSelect = document.getElementById('stretch-mode');
+    const stretchReadout = document.getElementById('stretch-readout');
+    const canvasCornersSelect = document.getElementById('canvas-corners');
+
+    function getSelectedResolution() {
+      if (resSelect.value === 'custom') {
+        return {
+          w: Math.max(320, Math.min(3840, Number(customW.value) || 1440)),
+          h: Math.max(240, Math.min(2160, Number(customH.value) || 1080)),
+        };
+      }
+      const [w, h] = resSelect.value.split('x').map(Number);
+      return { w, h };
+    }
+
+    function updateStretchUI() {
+      customResGrid.classList.toggle('visible', resSelect.value === 'custom');
+      const { w, h } = getSelectedResolution();
+      const mode = stretchModeSelect.value;
+      let widthPct = '100%', label = 'Stretched Fill';
+      if (mode === 'force-4-3') { widthPct = '76%'; label = 'Force 4:3 Stretch'; }
+      else if (mode === 'force-16-10') { widthPct = '90%'; label = 'Force 16:10 Stretch'; }
+      else if (mode === 'fit-letterbox') {
+        widthPct = `${Math.round(Math.min(1, Math.max(0.45, (w / h) / (16 / 9))) * 100)}%`;
+        label = 'Aspect Fit';
+      }
+      stretchedBox.style.width = widthPct;
+      stretchReadout.textContent = `${w}×${h} • ${label}`;
+      applyViewportStretch();
+    }
+
+    resSelect.addEventListener('change', updateStretchUI);
+    customW.addEventListener('input', updateStretchUI);
+    customH.addEventListener('input', updateStretchUI);
+    stretchModeSelect.addEventListener('change', updateStretchUI);
+    canvasCornersSelect.addEventListener('change', applyViewportStretch);
+
+    const launcherUI = document.getElementById('launcher-ui');
+    const gameContainer = document.getElementById('game-container');
+    const viewportStage = document.getElementById('viewport-stage');
+    const canvas = document.getElementById('game-canvas');
+    const iframe = document.getElementById('game-iframe');
+    const hudOverlay = document.getElementById('hud-overlay');
+    const hudTitle = document.getElementById('hud-title');
+    const hudFps = document.getElementById('hud-fps');
+    const hudRes = document.getElementById('hud-res');
+    const hudPos = document.getElementById('hud-pos');
+    const runtimeInfo = document.getElementById('runtime-info');
+    const openTabBtn = document.getElementById('open-tab-btn');
+    const resetDemoBtn = document.getElementById('reset-demo-btn');
+
+    function applyViewportStretch() {
+      const { w, h } = getSelectedResolution();
+      const mode = stretchModeSelect.value;
+      const stageW = viewportStage.clientWidth || window.innerWidth;
+      const stageH = viewportStage.clientHeight || (window.innerHeight - 52);
+
+      let targetW = stageW, targetH = stageH;
+      if (mode === 'force-4-3') {
+        targetW = Math.round(Math.min(stageW, stageH * (4 / 3)));
+      } else if (mode === 'force-16-10') {
+        targetW = Math.round(Math.min(stageW, stageH * (16 / 10)));
+      } else if (mode === 'fit-letterbox') {
+        const aspect = w / h;
+        targetW = stageW;
+        targetH = targetW / aspect;
+        if (targetH > stageH) { targetH = stageH; targetW = targetH * aspect; }
+      }
+
+      [canvas, iframe].forEach((el) => {
+        el.style.width = `${Math.round(targetW)}px`;
+        el.style.height = `${Math.round(targetH)}px`;
+        el.style.borderRadius = canvasCornersSelect.value;
+      });
+      hudRes.textContent = `Res: ${w}×${h} (${mode})`;
+    }
+
+    window.addEventListener('resize', () => {
+      if (gameContainer.style.display !== 'none') applyViewportStretch();
+    });
+
+    // Launch / Exit
+    launchBtn.addEventListener('click', () => {
+      const g = GAMES[currentGame];
+      launcherUI.classList.add('hiding');
+      setTimeout(() => {
+        launcherUI.style.display = 'none';
+        launcherUI.classList.remove('hiding');
+        gameContainer.style.display = 'flex';
+        requestAnimationFrame(() => gameContainer.classList.add('active'));
+
+        if (launchMode === 'html') {
+          stopWebGLDemo();
+          const targetUrl = localHtmlBlobUrl || htmlUrlInput.value.trim();
+          canvas.style.display = 'none';
+          hudOverlay.style.display = 'none';
+          resetDemoBtn.classList.add('hidden');
+          iframe.style.display = 'block';
+          iframe.src = targetUrl;
+          openTabBtn.href = targetUrl;
+          openTabBtn.classList.remove('hidden');
+          runtimeInfo.textContent = `${g.name} • HTML Port • ${stretchModeSelect.value}`;
+          applyViewportStretch();
+        } else {
+          iframe.src = 'about:blank';
+          iframe.style.display = 'none';
+          openTabBtn.classList.add('hidden');
+          canvas.style.display = 'block';
+          hudOverlay.style.display = 'block';
+          resetDemoBtn.classList.remove('hidden');
+          hudTitle.textContent = `${g.name} — 3D WebGL Sandbox`;
+          startWebGLDemo();
+        }
+      }, 260);
+    });
+
+    document.getElementById('exit-btn').addEventListener('click', () => {
+      stopWebGLDemo();
+      iframe.src = 'about:blank';
+      gameContainer.classList.remove('active');
+      setTimeout(() => {
+        gameContainer.style.display = 'none';
+        launcherUI.style.display = 'block';
+      }, 280);
+    });
+
+    document.getElementById('toggle-stretch-btn').addEventListener('click', () => {
+      const order = ['stretch-fill', 'force-4-3', 'force-16-10', 'fit-letterbox'];
+      stretchModeSelect.value = order[(order.indexOf(stretchModeSelect.value) + 1) % order.length];
+      updateStretchUI();
+    });
+
+    document.getElementById('fullscreen-btn').addEventListener('click', async () => {
+      if (!document.fullscreenElement) await gameContainer.requestFullscreen().catch(() => {});
+      else await document.exitFullscreen().catch(() => {});
+      applyViewportStretch();
+    });
+
+    resetDemoBtn.addEventListener('click', resetPlayer);
+
+    // =========================================================================
+    // 3D WebGL Sandbox (themed per selected GTA game)
+    // =========================================================================
+    let gl = null, rafId = null, program = null, uMVP = null, uColor = null, cubeVBO = null;
+    const keys = new Set();
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code) && gameContainer.style.display !== 'none' && launchMode === 'vfs') {
+        e.preventDefault();
+      }
+      keys.add(e.code);
+      if (e.code === 'KeyR' && gameContainer.style.display !== 'none' && launchMode === 'vfs') resetPlayer();
+    });
+    window.addEventListener('keyup', (e) => keys.delete(e.code));
+
+    const player = { x: 0, y: 0, z: 0, vy: 0, yaw: 0, speed: 0 };
+    function resetPlayer() { player.x = 0; player.y = 0; player.z = 0; player.vy = 0; player.yaw = 0; player.speed = 0; }
+
+    function compileShader(type, src) {
+      const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s;
+    }
+
+    function initWebGL() {
+      if (gl) return;
+      gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+      if (!gl) return;
+      program = gl.createProgram();
+      gl.attachShader(program, compileShader(gl.VERTEX_SHADER, `attribute vec3 aPos; uniform mat4 uMVP; void main(){ gl_Position = uMVP * vec4(aPos,1.0); }`));
+      gl.attachShader(program, compileShader(gl.FRAGMENT_SHADER, `precision mediump float; uniform vec4 uColor; void main(){ gl_FragColor = uColor; }`));
+      gl.linkProgram(program);
+      gl.useProgram(program);
+      uMVP = gl.getUniformLocation(program, 'uMVP');
+      uColor = gl.getUniformLocation(program, 'uColor');
+      const verts = new Float32Array([
+        -0.5,-0.5, 0.5,  0.5,-0.5, 0.5,  0.5, 0.5, 0.5, -0.5,-0.5, 0.5,  0.5, 0.5, 0.5, -0.5, 0.5, 0.5,
+        -0.5,-0.5,-0.5, -0.5, 0.5,-0.5,  0.5, 0.5,-0.5, -0.5,-0.5,-0.5,  0.5, 0.5,-0.5,  0.5,-0.5,-0.5,
+        -0.5, 0.5,-0.5, -0.5, 0.5, 0.5,  0.5, 0.5, 0.5, -0.5, 0.5,-0.5,  0.5, 0.5, 0.5,  0.5, 0.5,-0.5,
+        -0.5,-0.5,-0.5,  0.5,-0.5,-0.5,  0.5,-0.5, 0.5, -0.5,-0.5,-0.5,  0.5,-0.5, 0.5, -0.5,-0.5, 0.5,
+         0.5,-0.5,-0.5,  0.5, 0.5,-0.5,  0.5, 0.5, 0.5,  0.5,-0.5,-0.5,  0.5, 0.5, 0.5,  0.5,-0.5, 0.5,
+        -0.5,-0.5,-0.5, -0.5,-0.5, 0.5, -0.5, 0.5, 0.5, -0.5,-0.5,-0.5, -0.5, 0.5, 0.5, -0.5, 0.5,-0.5,
+      ]);
+      cubeVBO = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, cubeVBO);
+      gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+      const aPos = gl.getAttribLocation(program, 'aPos');
+      gl.enableVertexAttribArray(aPos);
+      gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0);
+      gl.enable(gl.DEPTH_TEST);
+    }
+
+    function mat4Mul(a, b) {
+      const out = new Float32Array(16);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++)
+        out[j * 4 + i] = a[i]*b[j*4] + a[4+i]*b[j*4+1] + a[8+i]*b[j*4+2] + a[12+i]*b[j*4+3];
+      return out;
+    }
+
+    function mat4Perspective(fovRad, aspect, near, far) {
+      const f = 1 / Math.tan(fovRad / 2), nf = 1 / (near - far);
+      return new Float32Array([f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,(2*far*near)*nf,0]);
+    }
+
+    function mat4Transform(tx, ty, tz, rx, ry, sx, sy, sz) {
+      const cx = Math.cos(rx), sxr = Math.sin(rx), cy = Math.cos(ry), syr = Math.sin(ry);
+      return new Float32Array([
+        cy*sx, syr*sxr*sx, -syr*cx*sx, 0,
+        0, cx*sy, sxr*sy, 0,
+        syr*sz, -cy*sxr*sz, cy*cx*sz, 0,
+        tx, ty, tz, 1
+      ]);
+    }
+
+    function drawBox(vp, x, y, z, sx, sy, sz, c, rotY = 0) {
+      gl.uniformMatrix4fv(uMVP, false, mat4Mul(vp, mat4Transform(x, y, z, 0, rotY, sx, sy, sz)));
+      gl.uniform4f(uColor, c[0], c[1], c[2], 1.0);
+      gl.drawArrays(gl.TRIANGLES, 0, 36);
+    }
+
+    const buildings = [];
+    for (let z = -80; z <= 80; z += 16) {
+      buildings.push({ x: -13, z, w: 6, h: 6 + Math.abs(Math.sin(z * 0.13)) * 12, d: 8, c: [0.16, 0.22, 0.20] });
+      buildings.push({ x:  13, z, w: 6, h: 5 + Math.abs(Math.cos(z * 0.11)) * 14, d: 8, c: [0.20, 0.18, 0.22] });
+    }
+
+    let lastTime = 0, fpsTimer = 0, frames = 0;
+
+    function startWebGLDemo() {
+      initWebGL();
+      const { w, h } = getSelectedResolution();
+      canvas.width = w; canvas.height = h;
+      applyViewportStretch();
+      const g = GAMES[currentGame];
+      const activeMods = [...modFS.values()].filter((m) => m.enabled).length;
+      const fpsCap = Number(document.getElementById('fps-cap').value);
+      runtimeInfo.textContent = `${g.name} • ${w}×${h} • ${activeMods} Mod(s) • Cap: ${fpsCap} FPS`;
+      lastTime = performance.now(); fpsTimer = lastTime; frames = 0;
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(loop);
+    }
+
+    function stopWebGLDemo() {
+      if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+    }
+
+    function loop(now) {
+      rafId = requestAnimationFrame(loop);
+      const fpsCap = Number(document.getElementById('fps-cap').value);
+      const elapsed = now - lastTime;
+      if (elapsed < (1000 / fpsCap) - 1) return;
+      const dt = Math.min(0.05, elapsed / 1000);
+      lastTime = now;
+
+      const accel = (keys.has('KeyW') || keys.has('ArrowUp')) ? 1 : ((keys.has('KeyS') || keys.has('ArrowDown')) ? -1 : 0);
+      const steer = (keys.has('KeyA') || keys.has('ArrowLeft')) ? 1 : ((keys.has('KeyD') || keys.has('ArrowRight')) ? -1 : 0);
+      player.speed += accel * 28 * dt;
+      player.speed *= Math.pow(0.18, dt);
+      player.speed = Math.max(-18, Math.min(28, player.speed));
+      player.yaw += steer * 2.4 * dt * (player.speed >= -0.2 ? 1 : -1);
+      player.x -= Math.sin(player.yaw) * player.speed * dt;
+      player.z -= Math.cos(player.yaw) * player.speed * dt;
+      if (keys.has('Space') && player.y <= 0.001) player.vy = 7.5;
+      player.vy -= 22 * dt; player.y += player.vy * dt;
+      if (player.y < 0) { player.y = 0; player.vy = 0; }
+
+      frames++;
+      if (now - fpsTimer >= 500) {
+        hudFps.textContent = `FPS: ${Math.round((frames * 1000) / (now - fpsTimer))} / ${fpsCap}`;
+        frames = 0; fpsTimer = now;
+      }
+      hudPos.textContent = `Pos: X ${player.x.toFixed(1)} | Y ${player.y.toFixed(1)} | Z ${player.z.toFixed(1)}`;
+      if (!gl) return;
+
+      const { w, h } = getSelectedResolution();
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      gl.viewport(0, 0, canvas.width, canvas.height);
+
+      const g = GAMES[currentGame];
+      gl.clearColor(g.skyColor[0], g.skyColor[1], g.skyColor[2], 1.0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+      const proj = mat4Perspective(Math.PI / 3, canvas.width / canvas.height, 0.2, 220);
+      const camX = player.x + Math.sin(player.yaw) * 8.5;
+      const camY = player.y + 4.0;
+      const camZ = player.z + Math.cos(player.yaw) * 8.5;
+      const view = mat4Mul(
+        mat4Transform(0, 0, 0, 0.22, 0, 1, 1, 1),
+        mat4Mul(mat4Transform(0, 0, 0, 0, -player.yaw, 1, 1, 1), mat4Transform(-camX, -camY, -camZ, 0, 0, 1, 1, 1))
+      );
+      const vp = mat4Mul(proj, view);
+
+      drawBox(vp, 0, -0.2, 0, 140, 0.4, 240, [0.11, 0.15, 0.12]);
+      drawBox(vp, 0, -0.05, 0, 14, 0.12, 240, [0.18, 0.19, 0.20]);
+      for (let z = -100; z <= 100; z += 10) drawBox(vp, 0, 0.02, z, 0.35, 0.04, 4.2, g.stripe);
+      for (const b of buildings) {
+        drawBox(vp, b.x, b.h / 2, b.z, b.w, b.h, b.d, b.c);
+        drawBox(vp, b.x, b.h + 0.1, b.z, b.w + 0.3, 0.2, b.d + 0.3, g.stripe);
+      }
+      drawBox(vp, player.x, player.y + 0.55, player.z, 1.8, 0.7, 3.8, g.carColor, player.yaw);
+      drawBox(vp, player.x, player.y + 1.05, player.z + 0.15, 1.5, 0.48, 1.9, g.carRoof, player.yaw);
+    }
+
+    updateStretchUI();
+    validateReadyState();
+  </script>
+</body>
+</html>
